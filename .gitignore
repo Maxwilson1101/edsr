@@ -14,3 +14,7 @@ wheels/
 
 # Training data
 /data/
+
+# Agent experiment worktrees & ledger
+/.agents/worktrees/
+/results.tsv
