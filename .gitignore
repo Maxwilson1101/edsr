@@ -10,4 +10,7 @@ wheels/
 .venv
 
 # Training artifacts
-outputs/
+/outputs/
+
+# Training data
+/data/

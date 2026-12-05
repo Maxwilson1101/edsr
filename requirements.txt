@@ -1,0 +1,8 @@
+# Lightweight dependencies for Colab runtimes (reuses Colab's preinstalled PyTorch)
+beartype
+einops
+jaxtyping
+matplotlib
+pydantic
+pyyaml
+safetensors

@@ -1,0 +1,23 @@
+model:
+  in_channels: 3
+  num_features: 32
+  num_blocks: 4
+  scale: 2
+  res_scale: 0.1
+
+data:
+  num_train_samples: 32
+  num_eval_samples: 8
+  lr_patch_size: 24
+  batch_size: 8
+
+train:
+  seed: 42
+  max_steps: 20
+  lr: 0.001
+  device: cuda
+  use_amp: true
+  log_every: 5
+  time_budget_s: null
+
+output_dir: outputs

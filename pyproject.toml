@@ -10,6 +10,7 @@ dependencies = [
     "jaxtyping>=0.3.11",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
+    "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
     "safetensors>=0.8.0",
     "torch>=2.15.0",
@@ -29,9 +30,15 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["edsr"]
 
+[tool.uv]
+package = false
+
 [tool.pytest]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "smoke: Fast CPU smoke tests for config, training, and evaluation",
+]
 addopts = [
     "-ra",
     "--strict-markers",
