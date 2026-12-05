@@ -1,23 +1,39 @@
 model:
   in_channels: 3
-  num_features: 32
-  num_blocks: 4
+  num_features: 64
+  num_blocks: 16
   scale: 2
-  res_scale: 0.1
+  res_scale: 1.0
+  use_mean_shift: true
+  rgb_mean: [0.4488, 0.4371, 0.4040]
 
 data:
+  dataset: div2k
+  data_dir: data/div2k
   num_train_samples: 32
   num_eval_samples: 8
-  lr_patch_size: 24
-  batch_size: 8
+  lr_patch_size: 48
+  batch_size: 16
+  num_workers: 2
+  augment: true
 
 train:
   seed: 42
-  max_steps: 20
-  lr: 0.001
+  max_steps: 300000
+  lr: 0.0001
+  lr_decay_steps: 200000
+  lr_decay_gamma: 0.5
   device: cuda
   use_amp: true
-  log_every: 5
-  time_budget_s: null
+  log_every: 50
+  time_budget_s: 300.0
+
+eval:
+  shave_border: true
+  eval_y_channel: true
+  benchmark_warmup: 5
+  benchmark_iters: 20
+  save_visual: true
+  num_visual_samples: 4
 
 output_dir: outputs

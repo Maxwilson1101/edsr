@@ -16,9 +16,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from config import load_config  # noqa: E402
+from config import AppConfig, load_config  # noqa: E402
 
-BUNDLE_FILES = ("config.py", "model.py", "train.py", "eval.py")
+BUNDLE_FILES = (
+    "config.py",
+    "model.py",
+    "train.py",
+    "eval.py",
+    "scripts/download_div2k.py",
+)
 REMOTE_DIR = "/content/edsr"
 REMOTE_BUNDLE = "/content/edsr_bundle.tar.gz"
 REMOTE_OUTPUTS_TAR = "/content/edsr_outputs.tar.gz"
@@ -74,8 +80,22 @@ def create_code_bundle(bundle_path: Path, config_path: Path) -> None:
         tar.add(config_path, arcname="config.yaml")
 
 
-def build_remote_driver(output_dir: str) -> str:
-    """Return remote Python script that unpacks code, runs train+eval, and tars outputs."""
+def build_remote_driver(cfg: AppConfig) -> str:
+    """Return remote Python script that unpacks code, prepares data, runs train+eval, and tars outputs."""
+    commands: list[list[str]] = []
+    if cfg.data.dataset == "div2k":
+        commands.append(
+            [
+                "scripts/download_div2k.py",
+                "--data-dir",
+                cfg.data.data_dir,
+                "--scale",
+                str(cfg.model.scale),
+            ]
+        )
+    commands.append(["train.py", "--config", "config.yaml"])
+    commands.append(["eval.py", "--config", "config.yaml"])
+
     return f"""\
 import shutil
 import subprocess
@@ -84,17 +104,19 @@ import tarfile
 from pathlib import Path
 
 remote_dir = Path({REMOTE_DIR!r})
-if remote_dir.exists():
-    shutil.rmtree(remote_dir)
 remote_dir.mkdir(parents=True, exist_ok=True)
+
+out_dir = remote_dir / {cfg.output_dir!r}
+if out_dir.exists():
+    shutil.rmtree(out_dir)
 
 with tarfile.open({REMOTE_BUNDLE!r}, "r:gz") as tar:
     tar.extractall(remote_dir, filter="data")
 
-for script in ("train.py", "eval.py"):
-    print(f"=== Running {{script}} ===", flush=True)
+for cmd_args in {commands!r}:
+    print(f"=== Running {{' '.join(cmd_args)}} ===", flush=True)
     with subprocess.Popen(
-        [sys.executable, "-u", script, "--config", "config.yaml"],
+        [sys.executable, "-u", *cmd_args],
         cwd=remote_dir,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -107,7 +129,6 @@ for script in ("train.py", "eval.py"):
     if returncode != 0:
         raise SystemExit(returncode)
 
-out_dir = remote_dir / {output_dir!r}
 if not out_dir.is_dir():
     raise FileNotFoundError(f"Expected remote output directory missing: {{out_dir}}")
 
@@ -201,7 +222,7 @@ def main() -> None:
                 )
             )
 
-            driver_code = build_remote_driver(cfg.output_dir)
+            driver_code = build_remote_driver(cfg)
             run_cmd(
                 build_colab_cmd(
                     args.auth,

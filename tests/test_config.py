@@ -19,22 +19,38 @@ def _valid_raw_config() -> dict[str, Any]:
             "num_features": 16,
             "num_blocks": 2,
             "scale": 2,
-            "res_scale": 0.1,
+            "res_scale": 1.0,
+            "use_mean_shift": True,
+            "rgb_mean": [0.4488, 0.4371, 0.4040],
         },
         "data": {
+            "dataset": "synthetic",
+            "data_dir": "data/div2k",
             "num_train_samples": 8,
             "num_eval_samples": 4,
             "lr_patch_size": 8,
             "batch_size": 4,
+            "num_workers": 0,
+            "augment": False,
         },
         "train": {
             "seed": 42,
             "max_steps": 2,
-            "lr": 0.001,
+            "lr": 0.0001,
+            "lr_decay_steps": 10,
+            "lr_decay_gamma": 0.5,
             "device": "cpu",
             "use_amp": False,
             "log_every": 1,
             "time_budget_s": None,
+        },
+        "eval": {
+            "shave_border": True,
+            "eval_y_channel": True,
+            "benchmark_warmup": 1,
+            "benchmark_iters": 2,
+            "save_visual": True,
+            "num_visual_samples": 2,
         },
         "output_dir": "outputs",
     }
@@ -43,8 +59,17 @@ def _valid_raw_config() -> dict[str, Any]:
 @pytest.mark.smoke
 def test_load_default_config() -> None:
     cfg = load_config(Path("config.yaml"))
+    assert cfg.model.num_features == 64
+    assert cfg.model.num_blocks == 16
     assert cfg.model.scale == 2
+    assert cfg.model.res_scale == 1.0
+    assert cfg.model.use_mean_shift is True
+    assert cfg.data.dataset == "div2k"
+    assert cfg.data.lr_patch_size == 48
+    assert cfg.data.batch_size == 16
+    assert cfg.train.lr == 1e-4
     assert cfg.train.device == "cuda"
+    assert cfg.train.time_budget_s == 300.0
     assert cfg.output_dir == "outputs"
 
 
@@ -75,9 +100,13 @@ def test_rejects_wrong_types_in_strict_mode() -> None:
     [
         ("train", "device", "auto"),
         ("model", "scale", 5),
+        ("model", "rgb_mean", [0.5, 0.5]),
+        ("data", "dataset", "imagenet"),
         ("train", "lr", -0.01),
+        ("train", "lr_decay_gamma", 1.5),
         ("train", "max_steps", 0),
         ("train", "time_budget_s", 0.0),
+        ("eval", "benchmark_iters", 0),
     ],
 )
 def test_rejects_invalid_values(section: str, field: str, bad_value: Any) -> None:

@@ -10,6 +10,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 DeviceType = Literal["cpu", "cuda", "mps"]
+DatasetType = Literal["div2k", "synthetic"]
 
 
 class StrictModel(BaseModel):
@@ -19,34 +20,57 @@ class StrictModel(BaseModel):
 
 
 class ModelConfig(StrictModel):
-    """Minimal EDSR model hyperparameters."""
+    """EDSR model hyperparameters (defaults match EDSR-baseline x2)."""
 
     in_channels: int = Field(default=3, ge=1)
-    num_features: int = Field(default=32, ge=1)
-    num_blocks: int = Field(default=4, ge=1)
+    num_features: int = Field(default=64, ge=1)
+    num_blocks: int = Field(default=16, ge=1)
     scale: Literal[2, 3, 4] = 2
-    res_scale: float = Field(default=0.1, gt=0.0)
+    res_scale: float = Field(default=1.0, gt=0.0)
+    use_mean_shift: bool = True
+    rgb_mean: list[float] = Field(
+        default_factory=lambda: [0.4488, 0.4371, 0.4040],
+        min_length=3,
+        max_length=3,
+    )
 
 
 class DataConfig(StrictModel):
-    """Synthetic super-resolution dataset parameters."""
+    """Super-resolution dataset parameters (DIV2K or synthetic)."""
 
+    dataset: DatasetType = "div2k"
+    data_dir: str = Field(default="data/div2k", min_length=1)
     num_train_samples: int = Field(default=32, ge=1)
     num_eval_samples: int = Field(default=8, ge=1)
-    lr_patch_size: int = Field(default=24, ge=4)
-    batch_size: int = Field(default=8, ge=1)
+    lr_patch_size: int = Field(default=48, ge=4)
+    batch_size: int = Field(default=16, ge=1)
+    num_workers: int = Field(default=2, ge=0)
+    augment: bool = True
 
 
 class TrainConfig(StrictModel):
     """Training loop and runtime parameters."""
 
     seed: int = Field(default=42, ge=0)
-    max_steps: int = Field(default=20, ge=1)
-    lr: float = Field(default=0.001, gt=0.0)
+    max_steps: int = Field(default=300_000, ge=1)
+    lr: float = Field(default=1e-4, gt=0.0)
+    lr_decay_steps: int = Field(default=200_000, ge=1)
+    lr_decay_gamma: float = Field(default=0.5, gt=0.0, le=1.0)
     device: DeviceType
     use_amp: bool = True
-    log_every: int = Field(default=5, ge=1)
-    time_budget_s: float | None = Field(default=None, gt=0.0)
+    log_every: int = Field(default=50, ge=1)
+    time_budget_s: float | None = Field(default=300.0, gt=0.0)
+
+
+class EvalConfig(StrictModel):
+    """Evaluation metrics, runtime benchmark, and visual comparison settings."""
+
+    shave_border: bool = True
+    eval_y_channel: bool = True
+    benchmark_warmup: int = Field(default=5, ge=0)
+    benchmark_iters: int = Field(default=20, ge=1)
+    save_visual: bool = True
+    num_visual_samples: int = Field(default=4, ge=1)
 
 
 class AppConfig(StrictModel):
@@ -55,6 +79,7 @@ class AppConfig(StrictModel):
     model: ModelConfig
     data: DataConfig
     train: TrainConfig
+    eval: EvalConfig = Field(default_factory=EvalConfig)
     output_dir: str = Field(default="outputs", min_length=1)
 
     @property
