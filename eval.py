@@ -107,6 +107,9 @@ class DIV2KDataset(Dataset[tuple[Tensor, Tensor]]):
                 f"Run `uv run python scripts/download_div2k.py --data-dir {root} --scale {scale}`."
             )
 
+        npy_hr_dir = root / "npy" / f"DIV2K_{split}_HR"
+        npy_lr_dir = root / "npy" / f"DIV2K_{split}_LR_bicubic" / f"X{scale}"
+
         pairs: list[tuple[Path, Path]] = []
         for hr_path in sorted(hr_dir.glob("*.png")):
             lr_path = lr_dir / f"{hr_path.stem}x{scale}.png"
@@ -118,7 +121,12 @@ class DIV2KDataset(Dataset[tuple[Tensor, Tensor]]):
                     raise FileNotFoundError(
                         f"Missing LR image for {hr_path.name}: expected {lr_path}"
                     )
-            pairs.append((lr_path, hr_path))
+            npy_hr = npy_hr_dir / f"{hr_path.stem}.npy"
+            npy_lr = npy_lr_dir / f"{lr_path.stem}.npy"
+            if npy_hr.is_file() and npy_lr.is_file():
+                pairs.append((npy_lr, npy_hr))
+            else:
+                pairs.append((lr_path, hr_path))
 
         if not pairs:
             raise FileNotFoundError(f"No PNG images found in {hr_dir}")
@@ -135,16 +143,17 @@ class DIV2KDataset(Dataset[tuple[Tensor, Tensor]]):
 
     @staticmethod
     def _load_rgb_array(path: Path) -> np.ndarray:
+        if path.suffix == ".npy":
+            return np.load(path, mmap_mode="r")
         with Image.open(path) as img:
             return np.array(img.convert("RGB"), dtype=np.uint8, copy=True)
 
     def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
         lr_path, hr_path = self.pairs[index % len(self.pairs)]
-        lr_np = self._load_rgb_array(lr_path)
-        hr_np = self._load_rgb_array(hr_path)
+        lr_raw = self._load_rgb_array(lr_path)
+        hr_raw = self._load_rgb_array(hr_path)
 
-        lr_h, lr_w = lr_np.shape[:2]
-        hr_np = hr_np[: lr_h * self.scale, : lr_w * self.scale]
+        lr_h, lr_w = lr_raw.shape[:2]
 
         if self.split == "train":
             ps = self.lr_patch_size
@@ -154,11 +163,13 @@ class DIV2KDataset(Dataset[tuple[Tensor, Tensor]]):
                 )
             top = random.randint(0, lr_h - ps)
             left = random.randint(0, lr_w - ps)
-            lr_np = lr_np[top : top + ps, left : left + ps]
             hr_top = top * self.scale
             hr_left = left * self.scale
             hr_ps = ps * self.scale
-            hr_np = hr_np[hr_top : hr_top + hr_ps, hr_left : hr_left + hr_ps]
+            lr_np = np.array(lr_raw[top : top + ps, left : left + ps], copy=True)
+            hr_np = np.array(
+                hr_raw[hr_top : hr_top + hr_ps, hr_left : hr_left + hr_ps], copy=True
+            )
 
             if self.augment:
                 if random.random() < 0.5:
@@ -170,6 +181,11 @@ class DIV2KDataset(Dataset[tuple[Tensor, Tensor]]):
                 if random.random() < 0.5:
                     lr_np = np.ascontiguousarray(lr_np.transpose(1, 0, 2))
                     hr_np = np.ascontiguousarray(hr_np.transpose(1, 0, 2))
+        else:
+            lr_np = np.array(lr_raw, copy=True)
+            hr_np = np.array(
+                hr_raw[: lr_h * self.scale, : lr_w * self.scale], copy=True
+            )
 
         lr_tensor = (
             torch.from_numpy(np.ascontiguousarray(lr_np))

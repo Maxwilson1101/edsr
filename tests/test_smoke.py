@@ -132,6 +132,25 @@ def test_div2k_dataset_loader(tmp_path: Path) -> None:
     assert v_lr.shape == (3, 16, 20)
     assert v_hr.shape == (3, 32, 40)
 
+    # Verify memmap .npy cache path produces identical tensors
+    from scripts.download_div2k import build_npy_cache
+
+    build_npy_cache(
+        tmp_path / "DIV2K_valid_HR",
+        tmp_path / "npy" / "DIV2K_valid_HR",
+    )
+    build_npy_cache(
+        tmp_path / "DIV2K_valid_LR_bicubic" / f"X{scale}",
+        tmp_path / "npy" / "DIV2K_valid_LR_bicubic" / f"X{scale}",
+    )
+    cached_valid_ds = DIV2KDataset(
+        tmp_path, split="valid", scale=scale, lr_patch_size=8, augment=False
+    )
+    assert cached_valid_ds.pairs[0][0].suffix == ".npy"
+    c_lr, c_hr = cached_valid_ds[0]
+    assert torch.equal(v_lr, c_lr)
+    assert torch.equal(v_hr, c_hr)
+
 
 @pytest.mark.smoke
 def test_train_and_eval_smoke(tmp_path: Path) -> None:

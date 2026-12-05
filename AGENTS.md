@@ -64,7 +64,7 @@ Repeat the following cycle from the current champion branch:
    Do not launch Colab if any local check fails.
 5. **Remote Colab Run**: Execute training and evaluation on Colab via the standard runner:
    ```bash
-   uv run python scripts/colab_train.py --gpu T4
+   uv run python scripts/colab_train.py --gpu L4
    ```
    - `colab_train.py` automatically isolates the session name (`edsr-<branch>-<4hex>`) and `colab --config` state file for safe parallel worktree execution, syncs `outputs/` back locally, and stops the VM in a `finally` block.
    - Never leave idle Colab VMs running; verify with `colab sessions` if interrupted.
