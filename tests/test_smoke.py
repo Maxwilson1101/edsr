@@ -133,16 +133,19 @@ def test_div2k_dataset_loader(tmp_path: Path) -> None:
     assert v_hr.shape == (3, 32, 40)
 
     # Verify memmap .npy cache path produces identical tensors
-    from scripts.download_div2k import build_npy_cache
-
-    build_npy_cache(
-        tmp_path / "DIV2K_valid_HR",
-        tmp_path / "npy" / "DIV2K_valid_HR",
-    )
-    build_npy_cache(
-        tmp_path / "DIV2K_valid_LR_bicubic" / f"X{scale}",
-        tmp_path / "npy" / "DIV2K_valid_LR_bicubic" / f"X{scale}",
-    )
+    npy_hr_dir = tmp_path / "npy" / "DIV2K_valid_HR"
+    npy_lr_dir = tmp_path / "npy" / "DIV2K_valid_LR_bicubic" / f"X{scale}"
+    npy_hr_dir.mkdir(parents=True)
+    npy_lr_dir.mkdir(parents=True)
+    with Image.open(tmp_path / "DIV2K_valid_HR" / "0001.png") as img:
+        np.save(npy_hr_dir / "0001.npy", np.array(img.convert("RGB"), dtype=np.uint8))
+    with Image.open(
+        tmp_path / "DIV2K_valid_LR_bicubic" / f"X{scale}" / f"0001x{scale}.png"
+    ) as img:
+        np.save(
+            npy_lr_dir / f"0001x{scale}.npy",
+            np.array(img.convert("RGB"), dtype=np.uint8),
+        )
     cached_valid_ds = DIV2KDataset(
         tmp_path, split="valid", scale=scale, lr_patch_size=8, augment=False
     )

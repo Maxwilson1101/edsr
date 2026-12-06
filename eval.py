@@ -99,12 +99,12 @@ class DIV2KDataset(Dataset[tuple[Tensor, Tensor]]):
         if not hr_dir.is_dir():
             raise FileNotFoundError(
                 f"DIV2K HR directory not found: {hr_dir}. "
-                f"Run `uv run python scripts/download_div2k.py --data-dir {root} --scale {scale}`."
+                f"Run `uv run python scripts/restore_datasets.py --data-root {root} --scales {scale}`."
             )
         if not lr_dir.is_dir():
             raise FileNotFoundError(
                 f"DIV2K LR directory not found: {lr_dir}. "
-                f"Run `uv run python scripts/download_div2k.py --data-dir {root} --scale {scale}`."
+                f"Run `uv run python scripts/restore_datasets.py --data-root {root} --scales {scale}`."
             )
 
         npy_hr_dir = root / "npy" / f"DIV2K_{split}_HR"

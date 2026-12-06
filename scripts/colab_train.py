@@ -23,7 +23,7 @@ BUNDLE_FILES = (
     "model.py",
     "train.py",
     "eval.py",
-    "scripts/download_div2k.py",
+    "scripts/restore_datasets.py",
 )
 REMOTE_DIR = "/content/edsr"
 REMOTE_BUNDLE = "/content/edsr_bundle.tar.gz"
@@ -86,10 +86,10 @@ def build_remote_driver(cfg: AppConfig) -> str:
     if cfg.data.dataset == "div2k":
         commands.append(
             [
-                "scripts/download_div2k.py",
-                "--data-dir",
+                "scripts/restore_datasets.py",
+                "--data-root",
                 cfg.data.data_dir,
-                "--scale",
+                "--scales",
                 str(cfg.model.scale),
             ]
         )
